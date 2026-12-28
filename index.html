@@ -316,7 +316,9 @@ async function tai(bat) {
     if (!toi) return;
   if (d.mau) {
       const moiNoi = dl && !dl.zalo && d.zalo && $('#ma-noi');
+      const moiGiao = dl && toi.nguoi.vai_tro === 'thiet_ke' ? d.mau.filter(m => m.giao && !dl.mau.some(c => c.id === m.id)).length : 0;
       dl = d; ve(); if (moiNoi) { $('#hop').close(); bao('Đã nối Zalo'); }
+      if (moiGiao) bao(`Quản lý vừa giao cho bạn ${moiGiao} mẫu`);
     } else dl.v = d.v;
   } catch (e) {
     if (e instanceof LoiMang) $('#mang').hidden = false;
@@ -509,6 +511,7 @@ async function guiMau(f) {
 const oZalo = () => !dl.bot ? '' : dl.zalo
   ? `<div class="zalo"><p>Gửi nhanh: trong Zalo, chuyển tiếp hình cho <b>${esc(dl.bot)}</b> là mẫu tự vào đây.</p></div>`
   : `<div class="zalo"><p>Nối Zalo một lần, sau đó chỉ cần chuyển tiếp hình cho <b>${esc(dl.bot)}</b> là mẫu tự vào app.</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
+const oZaloTk = () => !dl.bot || dl.zalo ? '' : `<div class="zalo"><p>Nối Zalo một lần để <b>${esc(dl.bot)}</b> nhắn cho bạn mỗi khi quản lý giao mẫu.</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
 const oTim = `<form id="f-tim" class="loc" style="background:none;border:0;padding:0;display:flex"><label style="max-width:420px;flex:1 1 200px">Tìm mẫu<input id="tu" type="search" placeholder="Mã khách, loại vải, ghi chú"></label><button class="nut">Tìm</button></form>`;
 const TT = { moi: 'Chờ quản lý chia', cho: 'Trong hàng chờ', dang_lam: 'Đang làm', xong: 'Xong', huy: 'Đã hủy' };
 const tinhTrang = m => m.trang_thai === 'dang_lam' ? esc(m.designer) + ' đang làm' : m.trang_thai === 'xong' ? `${esc(m.designer)} xong lúc ${gio(m.xong_luc)}` : TT[m.trang_thai];
@@ -579,7 +582,7 @@ function veThietKe() {
   the = the || 'viec'; veThe([['viec', 'Việc đang làm'], ['su', 'Lịch sử']]);
   if (the === 'su') return veSu();
   const los = gom(dl.mau), con = los.length < dl.toi_da;
-  $('#than').innerHTML = `<p class="diem"><span>Tuần này <b>${dl.diem_tuan}</b> điểm</span><span>Tháng này <b>${dl.diem_thang}</b> điểm</span></p>
+  $('#than').innerHTML = `${oZaloTk()}<p class="diem"><span>Tuần này <b>${dl.diem_tuan}</b> điểm</span><span>Tháng này <b>${dl.diem_thang}</b> điểm</span></p>
     ${los.length ? `<section class="muc"><h2>Đang làm</h2><div class="ds">${los.map(l => lo(l, { lop: 'lam', xong: true, phuMau: m => 'Sale: ' + esc(m.sale) + (m.giao ? '<br>Quản lý giao' : '') })).join('')}</div></section>` : ''}
     ${con ? `<button type="button" class="nhan-viec" data-l="nhan" data-k="nhan" ${dl.cho ? '' : 'disabled'}><b>Nhận việc</b><span>${dl.cho ? `${dl.cho} mẫu đang chờ${dl.cho_gap ? `, ${dl.cho_gap} mẫu gấp` : ''}` : 'Hàng chờ đang trống, có mẫu mới nút này sẽ sáng lên'}</span></button>`
       : `<p class="phu">Làm xong mẫu đang giữ rồi nhận tiếp. Hàng chờ còn ${dl.cho} mẫu.</p>`}`;
@@ -717,10 +720,13 @@ const viec = {
     const ng = dl.nguoi.filter(x => x.vai_tro === 'thiet_ke' && x.hoat_dong).map(x => { const giu = dl.mau.filter(m => m.trang_thai === 'dang_lam' && m.designer_id === x.id); return { ...x, mau: giu.length, lo: new Set(giu.map(m => m.lo_id)).size }; })
       .sort((a, b) => a.mau - b.mau || a.ten.localeCompare(b.ten, 'vi'));
     moHop(`<div class="chi-tiet"><h2 style="font-stretch:100%;font-size:21px">Giao ${ds.length > 1 ? `lô ${ds.length} mẫu` : `mẫu ${tenMa(ds[0])}`} cho ai?</h2>
-      ${ng.length ? `<div class="ds-giao">${ng.map(x => `<button type="button" class="nut" data-l="giao-cho" data-lo="${l}" data-id="${x.id}"><b>${esc(x.ten)}</b><span class="${x.lo >= dl.toi_da ? 'tre' : 'phu'}">${x.mau ? `Đang giữ ${x.mau} mẫu${x.lo >= dl.toi_da ? ', đã đủ số lô' : ''}` : 'Đang rảnh'}</span></button>`).join('')}</div>` : '<p>Chưa có designer nào. Thêm người ở thẻ "Nhóm".</p>'}
+      ${ng.length ? `<div class="ds-giao">${ng.map(x => `<button type="button" class="nut" data-l="giao-cho" data-lo="${l}" data-id="${x.id}"><b>${esc(x.ten)}</b><span class="${x.lo >= dl.toi_da ? 'tre' : 'phu'}">${x.mau ? `Đang giữ ${x.mau} mẫu${x.lo >= dl.toi_da ? ', đã đủ số lô' : ''}` : 'Đang rảnh'}${dl.bot && !x.zalo ? '<br>Chưa nối Zalo' : ''}</span></button>`).join('')}</div>` : '<p>Chưa có designer nào. Thêm người ở thẻ "Nhóm".</p>'}
       <div class="day-nut"><button type="button" class="nut" data-l="dong" style="margin-left:auto">Thôi</button></div></div>`);
   },
-  'giao-cho'(e) { const x = dl.nguoi.find(n => n.id === +e.dataset.id); $('#hop').close(); lam(() => goi('giao_mau', { p_lo: +e.dataset.lo, p_nguoi: x.id }), n => `Đã giao ${n} mẫu cho ${x.ten}`); },
+  async 'giao-cho'(e) {
+    const x = dl.nguoi.find(n => n.id === +e.dataset.id), l = +e.dataset.lo; $('#hop').close();
+    if (await lam(() => goi('giao_mau', { p_lo: l, p_nguoi: x.id }), n => `Đã giao ${n} mẫu cho ${x.ten}`) && dl && dl.bot) baoGiao(l, x.ten);
+  },
   've-hang'(e) { hoi('Trả mẫu này về hàng chờ?', 'Designer đang giữ sẽ mất mẫu, người khác bấm nhận được.', 'Trả về hàng chờ', () => lam(() => goi('ve_hang', { p_lo: +e.dataset.lo }), 'Đã trả về hàng chờ')); },
   ky(e) { layDiem(e.dataset.ky); },
   ngay(e) { document.querySelectorAll('.o').forEach(x => x.setAttribute('aria-pressed', x.dataset.ngay === e.dataset.ngay)); laySu(e.dataset.ngay); },
@@ -742,6 +748,12 @@ const viec = {
     x.hoat_dong ? hoi(`Cho ${x.ten} nghỉ?`, 'Người này không đăng nhập được nữa. Mẫu và điểm cũ vẫn giữ. Mẫu đang làm dở thì qua thẻ "Đang làm" trả về hàng chờ.', 'Cho nghỉ', chay) : chay();
   }
 };
+async function baoGiao(l, ten) { // nhắn Zalo cho designer, có lỗi thì mẫu vẫn đã giao xong
+  try {
+    const k = await goiDrive('bao_giao', { lo: l });
+    k.da_bao ? bao(`Đã nhắn Zalo cho ${ten}`) : bao(`Đã giao, nhưng ${ten} chưa nối Zalo nên chưa được báo`, true);
+  } catch { if (toi) bao(`Đã giao, nhưng chưa nhắn Zalo được cho ${ten}`, true); }
+}
 function danhDau(k) { const ds = dl.mau.filter(m => chon.has(m.id)), bat = !ds.every(m => m[k]); lam(() => goi('danh_dau', { p_ids: [...chon], p_gap: k === 'gap' ? bat : null, p_kho: k === 'kho' ? bat : null })); }
 document.addEventListener('click', e => { const n = e.target.closest('[data-l]'); if (n && !n.disabled && viec[n.dataset.l]) viec[n.dataset.l](n); });
 
