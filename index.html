@@ -86,6 +86,26 @@ main.co-thanh{padding-bottom:150px}
 .i-gap{background:var(--hong);color:#fff}
 .i-kho{background:var(--vang)}
 .i-xong{background:var(--luc);color:#fff}
+.i-lam{background:var(--xanh-nhat);color:var(--xanh-dam)}
+.i-cho{background:var(--giay);color:var(--nhat)}
+/* Lô chia nhiều người: các phần cùng lô có chung một dải màu bên trái */
+.lo.chung{border-left:7px solid var(--nhom)}
+.ai-lam{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--ke)}
+.ai-lam li+li{border-top:1px solid var(--ke)}
+.hang{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;width:100%;min-height:44px;padding:8px 12px;background:none;border:0;text-align:left}
+.hang .phu{flex:1 1 auto}
+.hang .nhan{margin:0}
+.hang u{color:var(--xanh);font-weight:600;text-underline-offset:3px}
+button.hang:hover{background:#f6f8f9}
+.gan.ten{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25;padding:3px 7px}
+.so-phan{display:flex;align-items:center;gap:12px;font-weight:600}
+.so-phan .nut{min-width:48px;font-size:22px;line-height:1;padding:0}
+.so-phan b{font-size:26px;font-weight:800;min-width:1.4em;text-align:center}
+.cac-phan{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.cac-phan label{border-top:6px solid var(--nhom);padding-top:6px}
+.cac-phan input{font-size:20px;font-weight:700}
+.gan.phan{background:var(--nhom);color:#fff}
+.gan.phan.trong-phan{background:var(--hong)}
 .tre{color:var(--hong);font-weight:700}
 .xem{position:absolute;right:8px;bottom:8px;min-height:36px;background:var(--to);border:1px solid var(--ke);border-radius:4px;padding:0 12px}
 .co-xem .tin{padding-right:56px}
@@ -360,10 +380,10 @@ const hinh = (m, w = 400) => m.hinh_id
   : (m.hinh_da_xoa ? 'Hình đã xóa' : 'Không có hình');
 
 function to(m, o = {}) {
-  const nhan = [m.gap && !o.anGap && m.trang_thai !== 'xong' ? '<i class="i-gap">Gấp</i>' : '', m.kho ? `<i class="i-kho">Khó${m.trang_thai === 'xong' ? '' : ', 2 điểm'}</i>` : '', o.nhan || ''].join('');
+  const nhan = [o.tt ? the_tt(m) : '', m.gap && !o.anGap && m.trang_thai !== 'xong' ? '<i class="i-gap">Gấp</i>' : '', m.kho ? `<i class="i-kho">Khó${m.trang_thai === 'xong' ? '' : ', 2 điểm'}</i>` : '', o.nhan || ''].join('');
   return `<div class="to ${o.chon ? 'co-xem' : ''}">
     <button type="button" class="to-nut" data-k="m${m.id}" ${o.chon ? `data-l="chon" aria-pressed="${chon.has(m.id)}"` : 'data-l="xem"'} data-id="${m.id}">
-      <span class="hinh">${hinh(m)}</span>
+      <span class="hinh">${hinh(m)}${o.nguoi && m.designer ? `<span class="gan ten">${esc(m.designer)}</span>` : ''}</span>
       <span class="tin"><span class="ma">${tenMa(m)}</span><span>${han(m)}</span>
         ${m.loai_vai ? `<span>${esc(m.loai_vai)}</span>` : ''}
         ${m.ghi_chu ? `<span class="ghi">${esc(m.ghi_chu)}</span>` : ''}
@@ -371,21 +391,37 @@ function to(m, o = {}) {
         ${nhan ? `<span class="nhan">${nhan}</span>` : ''}</span>
     </button>
     ${o.chon ? `<button type="button" class="xem" data-l="xem" data-id="${m.id}" data-k="x${m.id}" aria-label="Xem mẫu ${esc(m.ma_khach)}">Xem</button>` : ''}
-    ${o.xong ? `<button type="button" class="nut chinh xong" data-l="xong" data-id="${m.id}" data-k="g${m.id}">Xong</button>` : ''}
+    ${o.xong ? `<button type="button" class="nut chinh xong" data-l="xong" data-id="${m.id}" data-k="g${m.id}">Hoàn thành</button>` : ''}
   </div>`;
 }
-function gom(ds) { // gom theo lô, giữ thứ tự; mẫu chưa có lô đứng riêng
+function gom(ds, khoa = x => x.lo_id ? 'l' + x.lo_id : 'm' + x.id) { // gom theo lô, giữ thứ tự; mẫu chưa có lô đứng riêng
   const m = new Map();
-  ds.forEach(x => { const k = x.lo_id ? 'l' + x.lo_id : 'm' + x.id; m.has(k) ? m.get(k).push(x) : m.set(k, [x]); });
+  ds.forEach(x => { const k = khoa(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); });
   return [...m.values()];
 }
 function lo(ds, o = {}) {
-  const g = ds.some(x => x.gap);
-  const dau = ds.length > 1 || g || o.dau
-    ? `<div class="lo-dau"><b>${ds.length > 1 ? `Chung lô, ${ds.length} mẫu` : 'Một mẫu'}</b>${g ? '<span class="nhan" style="margin:0"><i class="i-gap">Gấp</i></span>' : ''}</div>` : '';
-  return `<section class="lo ${g ? 'gap' : ''} ${o.lop || ''}">${dau}<div class="cac-to">${ds.map(m => to(m, { ...o, anGap: true, phu: o.phuMau && o.phuMau(m) })).join('')}</div>${o.chan ? `<div class="lo-chan">${o.chan(ds)}</div>` : ''}</section>`;
+  const g = ds.some(x => x.gap && x.trang_thai !== 'xong'), c = ds[0].nhom ? ds[0] : null, chan = o.chan ? o.chan(ds) : '';
+  const dau = ds.length > 1 || g || c
+    ? `<div class="lo-dau"><b>${o.tieuDe || (c ? `Chung lô, ${tenPhan(c)}, ${ds.length} mẫu` : ds.length > 1 ? `Chung lô, ${ds.length} mẫu` : 'Một mẫu')}</b>${g ? '<span class="nhan" style="margin:0"><i class="i-gap">Gấp</i></span>' : ''}</div>` : '';
+  return `<section class="lo ${g ? 'gap' : ''} ${c ? 'chung' : ''} ${o.lop || ''}" ${c ? `style="--nhom:${mauNhom(c.nhom)}"` : ''}>${dau}${o.tren || ''}<div class="cac-to">${ds.map(m => to(m, { ...o, anGap: true, phu: o.phuMau && o.phuMau(m) })).join('')}</div>${chan ? `<div class="lo-chan">${chan}</div>` : ''}</section>`;
+}
+/* Lô chia cho nhiều người: m.nhom là số chung của các phần, m.phan / m.so_phan là phần mấy trên mấy phần */
+const MAU_NHOM = ['#6a4c93', '#0b7a75', '#a4551b', '#55701c', '#34558b', '#7a4a3a'];
+const mauNhom = i => MAU_NHOM[i % MAU_NHOM.length];
+const tenPhan = m => `phần ${m.phan}/${m.so_phan}`;
+const tenLo = ds => { const ma = [...new Set(ds.map(m => m.ma_khach).filter(Boolean))]; return 'Chung lô' + (ma.length === 1 ? ' ' + esc(ma[0]) : ''); };
+const cungNhom = i => [...dl.mau, ...(dl.cung || [])].filter(m => m.nhom === i).sort((a, b) => a.id - b.id);
+const the_tt = m => m.trang_thai === 'dang_lam' ? '<i class="i-lam">Đang làm</i>' : m.trang_thai === 'xong' ? '<i class="i-xong">Hoàn thành</i>' : m.trang_thai === 'huy' ? '' : '<i class="i-cho">Chưa ai nhận</i>';
+function aiLam(ds, bam) { // mỗi người một dòng: làm mấy mẫu, xong mấy mẫu; bam: bấm vào xem mẫu của người đó
+  const ng = gom(ds, m => m.designer_id || 0), minh = x => x[0].designer_id === toi.nguoi.id;
+  ng.sort((a, b) => minh(b) - minh(a) || !a[0].designer_id - !b[0].designer_id || (a[0].designer || '').localeCompare(b[0].designer || '', 'vi'));
+  return `<ul class="ai-lam">${ng.map(x => {
+    const i = x[0].designer_id, n = x.length, xong = x.filter(m => m.trang_thai === 'xong').length, xem = bam && !minh(x);
+    const chu = `<b>${!i ? 'Chưa ai nhận' : minh(x) ? 'Bạn' : esc(x[0].designer)}</b><span class="phu">${n} mẫu${i && xong < n ? `, xong ${xong}/${n}` : ''}</span>${i ? `<span class="nhan">${the_tt({ trang_thai: xong === n ? 'xong' : 'dang_lam' })}</span>` : ''}`;
+    return `<li>${xem ? `<button type="button" class="hang" data-l="xem-ban" data-nhom="${x[0].nhom}" data-id="${i || 0}" data-k="b${x[0].nhom}-${i || 0}">${chu}<u>Xem mẫu</u></button>` : `<div class="hang">${chu}</div>`}</li>`; }).join('')}</ul>`;
 }
 const trong = chu => `<p class="trong">${chu}</p>`;
+const xepLo = los => gom(los, l => l[0].nhom ? 'n' + l[0].nhom : 'l' + l[0].id).sort((a, b) => [a, b].map(x => [...x].sort(thuTu)[0]).reduce(thuTu)).flatMap(x => x.sort((a, b) => a[0].phan - b[0].phan)); // các phần cùng lô đứng cạnh nhau
 const thuTu = (a, b) => (b[0].gap - a[0].gap) || (a[0].han_giao || '9').localeCompare(b[0].han_giao || '9') || a[0].id - b[0].id;
 
 /* ===== Màn hình ===== */
@@ -513,16 +549,23 @@ const oZalo = () => !dl.bot ? '' : dl.zalo
   : `<div class="zalo"><p>Nối Zalo một lần, sau đó chỉ cần chuyển tiếp hình cho <b>${esc(dl.bot)}</b> là mẫu tự vào app.</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
 const oZaloTk = () => !dl.bot || dl.zalo ? '' : `<div class="zalo"><p>Nối Zalo một lần để <b>${esc(dl.bot)}</b> nhắn cho bạn mỗi khi quản lý giao mẫu.</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
 const oTim = `<form id="f-tim" class="loc" style="background:none;border:0;padding:0;display:flex"><label style="max-width:420px;flex:1 1 200px">Tìm mẫu<input id="tu" type="search" placeholder="Mã khách, loại vải, ghi chú"></label><button class="nut">Tìm</button></form>`;
-const TT = { moi: 'Chờ quản lý chia', cho: 'Trong hàng chờ', dang_lam: 'Đang làm', xong: 'Xong', huy: 'Đã hủy' };
-const tinhTrang = m => m.trang_thai === 'dang_lam' ? esc(m.designer) + ' đang làm' : m.trang_thai === 'xong' ? `${esc(m.designer)} xong lúc ${gio(m.xong_luc)}` : TT[m.trang_thai];
+const TT = { moi: 'Chờ quản lý chia', cho: 'Trong hàng chờ, chưa ai nhận', dang_lam: 'Đang làm', xong: 'Hoàn thành', huy: 'Đã hủy' };
+const tinhTrang = m => m.trang_thai === 'dang_lam' ? esc(m.designer) + ' đang làm' : m.trang_thai === 'xong' ? `${esc(m.designer)} hoàn thành lúc ${gio(m.xong_luc)}` : TT[m.trang_thai];
+const luaXong = m => m.trang_thai === 'xong' ? 'Lúc ' + gio(m.xong_luc) : '';
 const veTim = () => `<div class="hang-dau"><h2>${tim.ds.length ? `Tìm thấy ${tim.ds.length}${tim.ds.length === 60 ? '+' : ''} mẫu cho "${esc(tim.tu)}"` : `Không có mẫu nào khớp "${esc(tim.tu)}"`}</h2><button type="button" class="nut-chu" data-l="bo-tim">Xóa tìm</button></div>
-  <div class="ds">${tim.ds.map(m => `<section class="lo">${to(m, { phu: tinhTrang(m) })}</section>`).join('')}</div>`;
+  <div class="ds">${tim.ds.map(m => `<section class="lo">${to(m, { tt: true, nguoi: true, phu: ['moi', 'huy'].includes(m.trang_thai) ? TT[m.trang_thai] : luaXong(m) })}</section>`).join('')}</div>`;
 function veSale() {
-  const nhom = [['dang_lam', 'Đang làm'], ['cho', 'Trong hàng chờ'], ['moi', 'Chờ quản lý chia'], ['xong', 'Xong trong 14 ngày']];
+  const nhom = [['dang_lam', 'Đang làm'], ['cho', 'Trong hàng chờ'], ['moi', 'Chờ quản lý chia'], ['xong', 'Hoàn thành trong 14 ngày']];
+  // Mẫu chung lô nằm chung một khung dù mỗi mẫu một người làm; cả lô xong mới qua mục hoàn thành
+  const los = gom(dl.mau, m => m.nhom ? 'n' + m.nhom : m.lo_id && m.trang_thai !== 'moi' ? 'l' + m.lo_id : 'm' + m.id);
+  const cua = l => { const co = t => l.some(m => m.trang_thai === t); return l.every(m => m.trang_thai === 'xong') ? 'xong' : co('dang_lam') || co('xong') ? 'dang_lam' : co('cho') ? 'cho' : 'moi'; };
+  const veLo = l => { if (l.length < 2) return `<section class="lo">${to(l[0], { tt: true, nguoi: true, phu: luaXong(l[0]) })}</section>`;
+    const x = l.filter(m => m.trang_thai === 'xong').length; l = [...l].sort((a, b) => (a.phan || 0) - (b.phan || 0) || a.id - b.id);
+    return lo(l, { tt: true, nguoi: true, phuMau: luaXong, tieuDe: `${tenLo(l)}, ${l.length} mẫu${x && x < l.length ? `, xong ${x}/${l.length}` : ''}`, tren: aiLam(l) }); };
   const tu = $('#tu') ? $('#tu').value : '';
   $('#than').innerHTML = oZalo() + oTim + (tim ? veTim() : !dl.mau.length ? trong('Chưa có mẫu nào. Bấm "Bỏ mẫu mới" để gửi mẫu đầu tiên.') :
-    nhom.map(([t, ten]) => { const ds = dl.mau.filter(m => m.trang_thai === t);
-      return ds.length ? `<section class="muc"><h2>${ten} (${ds.length})</h2><div class="ds">${ds.map(m => `<section class="lo">${to(m, { phu: t === 'moi' || t === 'cho' ? '' : tinhTrang(m) })}</section>`).join('')}</div></section>` : ''; }).join(''));
+    nhom.map(([t, ten]) => { const ds = los.filter(l => cua(l) === t);
+      return ds.length ? `<section class="muc"><h2>${ten} (${ds.flat().length})</h2><div class="ds">${ds.map(veLo).join('')}</div></section>` : ''; }).join(''));
   $('#tu').value = tu || (tim ? tim.tu : '');
 }
 
@@ -583,7 +626,8 @@ function veThietKe() {
   if (the === 'su') return veSu();
   const los = gom(dl.mau), con = los.length < dl.toi_da;
   $('#than').innerHTML = `${oZaloTk()}<p class="diem"><span>Tuần này <b>${dl.diem_tuan}</b> điểm</span><span>Tháng này <b>${dl.diem_thang}</b> điểm</span></p>
-    ${los.length ? `<section class="muc"><h2>Đang làm</h2><div class="ds">${los.map(l => lo(l, { lop: 'lam', xong: true, phuMau: m => 'Sale: ' + esc(m.sale) + (m.giao ? '<br>Quản lý giao' : '') })).join('')}</div></section>` : ''}
+    ${los.length ? `<section class="muc"><h2>Đang làm</h2><div class="ds">${los.map(l => { const ca = l[0].nhom && dl.cung ? cungNhom(l[0].nhom) : null;
+      return lo(l, { lop: 'lam', xong: true, phuMau: m => 'Sale: ' + esc(m.sale) + (m.giao ? '<br>Quản lý giao' : ''), ...(ca ? { tieuDe: `${tenLo(ca)}, ${ca.length} mẫu, chia ${l[0].so_phan} phần`, tren: aiLam(ca, true) } : {}) }); }).join('')}</div></section>` : ''}
     ${con ? `<button type="button" class="nhan-viec" data-l="nhan" data-k="nhan" ${dl.cho ? '' : 'disabled'}><b>Nhận việc</b><span>${dl.cho ? `${dl.cho} mẫu đang chờ${dl.cho_gap ? `, ${dl.cho_gap} mẫu gấp` : ''}` : 'Hàng chờ đang trống, có mẫu mới nút này sẽ sáng lên'}</span></button>`
       : `<p class="phu">Làm xong mẫu đang giữ rồi nhận tiếp. Hàng chờ còn ${dl.cho} mẫu.</p>`}`;
 }
@@ -599,11 +643,11 @@ function veQuanLy() {
   if (the === 'chia') {
     $('#than').innerHTML = !moi.length ? trong('Chưa có mẫu mới. Sale gửi mẫu lên là hiện ở đây.') :
       `<div class="hang-dau"><h2>Bấm chọn mẫu rồi gom lô, đánh dấu</h2><button type="button" class="nut-chu" data-l="chon-het">${chon.size === moi.length ? 'Bỏ chọn hết' : 'Chọn hết'}</button></div>
-      <div class="ds">${gom(moi).map(l => lo(l, { chon: true, phuMau: m => 'Sale: ' + esc(m.sale) })).join('')}</div>`;
+      <div class="ds">${gom(moi).map(l => lo(l, { chon: true, phuMau: m => 'Sale: ' + esc(m.sale), chan: nutChia })).join('')}</div>`;
     if (moi.length) veThanh();
   } else if (the === 'cho') {
     $('#than').innerHTML = !cho.length ? trong('Hàng chờ đang trống. Qua "Chia mẫu" để đưa mẫu vào.') :
-      `<div class="ds">${gom(cho).sort(thuTu).map(l => lo(l, { chan: x => `${dl.giao ? `<button type="button" class="nut nho" data-l="giao" data-lo="${x[0].lo_id}" data-k="gi${x[0].lo_id}">Giao cho…</button>` : ''}<button type="button" class="nut nho" data-l="rut" data-lo="${x[0].lo_id}">Rút về để chia lại</button>` })).join('')}</div>`;
+      `<div class="ds">${xepLo(gom(cho)).map(l => lo(l, { chan: x => `${dl.giao ? `<button type="button" class="nut nho" data-l="giao" data-lo="${x[0].lo_id}" data-k="gi${x[0].lo_id}">Giao cho…</button>` : ''}${nutChia(x)}<button type="button" class="nut nho" data-l="rut" data-lo="${x[0].lo_id}">Rút về để chia lại</button>` })).join('')}</div>`;
   } else if (the === 'lam') {
     const ng = {}; lamViec.forEach(m => (ng[m.designer] ||= []).push(m));
     $('#than').innerHTML = !lamViec.length ? trong('Chưa ai nhận mẫu nào.') : Object.keys(ng).sort((a, b) => a.localeCompare(b, 'vi')).map(t =>
@@ -613,10 +657,17 @@ function veQuanLy() {
   else if (the === 'tim') { const tu = $('#tu') ? $('#tu').value : ''; $('#than').innerHTML = oTim + (tim ? veTim() : ''); $('#tu').value = tu || (tim ? tim.tu : ''); }
   else veNhom();
 }
+// Mẫu chưa ai nhận trong cùng một lô (kể cả các phần đã chia), để chia lại
+function chuaNhan(l) {
+  const g = l && dl.mau.find(m => m.lo_id === l && (m.trang_thai === 'moi' || m.trang_thai === 'cho'));
+  return g ? dl.mau.filter(m => m.trang_thai === g.trang_thai && (g.nhom ? m.nhom === g.nhom : m.lo_id === l)) : [];
+}
+const nutChia = x => 'cung' in dl && chuaNhan(x[0].lo_id).length > 1 ? `<button type="button" class="nut nho" data-l="chia-lo" data-lo="${x[0].lo_id}" data-k="cl${x[0].lo_id}">${x[0].nhom ? 'Đổi cách chia' : 'Chia lô'}</button>` : '';
+const caNhom = ids => { const co = new Set(ids), nh = new Set(dl.mau.filter(m => co.has(m.id) && m.nhom).map(m => m.nhom)); return dl.mau.filter(m => m.trang_thai === 'moi' && (co.has(m.id) || nh.has(m.nhom))).map(m => m.id); };
 function veThanh() {
   const ds = dl.mau.filter(m => chon.has(m.id)), n = ds.length, tat = k => n > 0 && ds.every(m => m[k]);
-  const l0 = n && ds[0].lo_id, tronLo = l0 && ds.every(m => m.lo_id === l0) && dl.mau.filter(m => m.lo_id === l0).length === n;
-  const keo = new Set(ds.map(m => m.lo_id).filter(Boolean)), tong = dl.mau.filter(m => m.trang_thai === 'moi' && (chon.has(m.id) || keo.has(m.lo_id))).length;
+  const l0 = n && !ds[0].nhom && ds[0].lo_id, tronLo = l0 && ds.every(m => m.lo_id === l0) && dl.mau.filter(m => m.lo_id === l0).length === n;
+  const di = new Set(caNhom([...chon])), keo = new Set(ds.map(m => m.lo_id).filter(Boolean)), tong = dl.mau.filter(m => m.trang_thai === 'moi' && (di.has(m.id) || keo.has(m.lo_id))).length;
   $('#thanh').className = 'thanh';
   $('#thanh').innerHTML = `<div><p>${n ? `Đang chọn ${n} mẫu` : 'Chưa chọn mẫu nào'}</p>
     ${tronLo ? `<button type="button" class="nut" data-l="tach" data-lo="${l0}">Tách lô</button>` : `<button type="button" class="nut" data-l="gom" ${n < 2 ? 'disabled' : ''}>Gom lô</button>`}
@@ -658,7 +709,7 @@ function veNhom() {
 }
 
 /* ===== Hộp chi tiết ===== */
-const timId = id => (dl && dl.mau.find(m => m.id === id)) || (su && su.ds.find(m => m.id === id)) || (tim && tim.ds.find(m => m.id === id));
+const timId = id => (dl && dl.mau.find(m => m.id === id)) || (dl && dl.cung && dl.cung.find(m => m.id === id)) || (su && su.ds.find(m => m.id === id)) || (tim && tim.ds.find(m => m.id === id));
 function moHop(h) { const d = $('#hop'); d.innerHTML = h; if (!d.open) d.showModal(); d.scrollTop = 0; }
 $('#hop').addEventListener('click', e => { if (e.target === $('#hop')) $('#hop').close(); });
 $('#hop').addEventListener('close', () => document.body.append($('#bao')));
@@ -677,6 +728,47 @@ function hoi(tieuDe, chu, nut, viec) {
   moHop(`<div class="chi-tiet"><h2 style="font-stretch:100%;font-size:21px">${esc(tieuDe)}</h2><p>${esc(chu)}</p><div class="day-nut"><button type="button" class="nut xoa" id="dong-y">${esc(nut)}</button><button type="button" class="nut" data-l="dong">Thôi</button></div></div>`);
   $('#dong-y').onclick = () => { $('#hop').close(); viec(); };
 }
+/* Hộp chia lô. cl.so: số mẫu mỗi phần, cl.o: mẫu nào nằm phần nào (-1 là chưa có phần) */
+let cl = null;
+function moChia(l) {
+  const ds = chuaNhan(l).sort((a, b) => a.phan - b.phan || a.id - b.id); if (ds.length < 2) return;
+  const cu = [...new Set(ds.map(m => m.lo_id))], da = ds[0].nhom ? cungNhom(ds[0].nhom).filter(m => m.trang_thai === 'dang_lam') : [];
+  cl = { l, ds, it: ds[0].nhom ? 1 : 2, so: [], o: new Map() };
+  if (cu.length > 1) { cl.so = cu.map(i => ds.filter(m => m.lo_id === i).length); ds.forEach(m => cl.o.set(m.id, cu.indexOf(m.lo_id))); } else chiaDeu(2);
+  const ten = [...new Set(da.map(m => m.designer))];
+  moHop(`<div class="chi-tiet"><h2 style="font-stretch:100%;font-size:21px">Chia lô ${ds.length} mẫu</h2>
+    ${ten.length ? `<p class="phu">Phần ${ten.map(esc).join(', ')} đang làm giữ nguyên, ở đây chỉ chia ${ds.length} mẫu chưa ai nhận.</p>` : ''}
+    <div class="so-phan"><span>Chia làm</span><button type="button" class="nut" data-l="cl-k" data-n="-1" aria-label="Bớt một phần">−</button><b id="cl-k" aria-live="polite"></b><button type="button" class="nut" data-l="cl-k" data-n="1" aria-label="Thêm một phần">+</button><span>phần</span></div>
+    <div class="cac-phan" id="cl-so"></div><p id="cl-loi" role="status"></p>
+    <p class="phu">Bấm vào mẫu để chuyển sang phần khác.</p>
+    <div class="cac-vuong">${ds.map(m => `<button type="button" class="vuong" data-l="cl-doi" data-id="${m.id}"><span class="hinh">${hinh(m, 300)}<span class="gan phan"></span></span><span class="ma">${tenMa(m)}</span></button>`).join('')}</div>
+    <div class="day-nut"><button type="button" class="nut chinh" data-l="cl-luu" id="cl-luu"></button><button type="button" class="nut" data-l="dong">Thôi</button></div></div>`);
+  veChia();
+}
+function chiaDeu(k) { const n = cl.ds.length; cl.so = Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0)); xepPhan(); }
+function xepPhan() { // chỉ dời phần dư, mẫu anh đã xếp tay vẫn nằm yên
+  const { ds, so, o } = cl, cua = i => ds.filter(m => o.get(m.id) === i);
+  ds.forEach(m => { if (!(o.get(m.id) < so.length)) o.set(m.id, -1); });
+  so.forEach((c, i) => cua(i).slice(c).forEach(m => o.set(m.id, -1)));
+  so.forEach((c, i) => cua(-1).slice(0, Math.max(0, c - cua(i).length)).forEach(m => o.set(m.id, i)));
+}
+function veChia(dangGo) {
+  const { ds, so, o, it } = cl, k = so.length, n = ds.length, tong = so.reduce((a, b) => a + b, 0), hop = $('#hop');
+  $('#cl-k').textContent = k;
+  hop.querySelector('[data-l="cl-k"][data-n="-1"]').disabled = k <= it; hop.querySelector('[data-l="cl-k"][data-n="1"]').disabled = k >= n;
+  if ($('#cl-so').children.length !== k) $('#cl-so').innerHTML = so.map((_, i) => `<label style="--nhom:${mauNhom(i)}">Phần ${i + 1}<input type="number" inputmode="numeric" min="1" max="${n}" data-phan="${i}"></label>`).join('');
+  $('#cl-so').querySelectorAll('input').forEach((e, i) => { if (e !== dangGo) e.value = so[i]; });
+  const loi = so.some(c => c < 1) ? 'Mỗi phần phải có ít nhất một mẫu' : tong < n ? `Còn ${n - tong} mẫu chưa vào phần nào` : tong > n ? `Dư ${tong - n} mẫu, lô chỉ có ${n} mẫu` : '';
+  $('#cl-loi').className = loi ? 'loi' : 'phu'; $('#cl-loi').textContent = loi || (k > 1 ? `${so.join(' + ')} = ${n} mẫu, đủ lô` : `Cả ${n} mẫu một người nhận`);
+  hop.querySelectorAll('[data-l="cl-doi"]').forEach(e => { const i = o.get(+e.dataset.id), g = e.querySelector('.phan'); g.textContent = i < 0 ? 'Chưa có phần' : 'Phần ' + (i + 1); g.classList.toggle('trong-phan', i < 0); g.style.setProperty('--nhom', mauNhom(Math.max(0, i))); });
+  $('#cl-luu').disabled = !!loi; $('#cl-luu').textContent = k > 1 ? `Chia ${k} phần` : 'Gộp thành một phần';
+}
+$('#hop').addEventListener('input', e => {
+  if (e.target.dataset.phan === undefined) return;
+  const i = +e.target.dataset.phan, n = cl.ds.length, v = Math.max(0, Math.floor(+e.target.value) || 0);
+  cl.so[i] = v; if (cl.so.length === 2 && v > 0 && v < n) cl.so[1 - i] = n - v;
+  xepPhan(); veChia(e.target);
+});
 const lamMoiTim = async () => { if (tim) tim = { tu: tim.tu, ds: await goi('tim_mau', { p_tu_khoa: tim.tu }) }; };
 
 /* ===== Bấm nút ===== */
@@ -700,26 +792,39 @@ const viec = {
   han(e) { const h = $('#f-nhap').elements.han_giao, d = cong(homNay(), +e.dataset.n); h.value = h.value === d ? '' : d; chonHan(); },
   'bo-hinh'(e) { const [h] = nhap.hinh.splice(+e.dataset.i, 1); URL.revokeObjectURL(h.url); veDai(); },
   'bo-tim'() { tim = null; $('#tu').value = ''; ve(); },
-  nhan() { lam(() => goi('nhan_viec'), n => n > 1 ? `Bạn nhận một lô ${n} mẫu` : 'Bạn nhận một mẫu').then(() => scrollTo(0, 0)); },
+  nhan() { lam(() => goi('nhan_viec'), n => n > 1 ? `Bạn nhận ${n} mẫu chung lô` : 'Bạn nhận một mẫu').then(() => scrollTo(0, 0)); },
   xong(e) { // bấm hai lần mới tính, tránh lỡ tay
     if (!e.classList.contains('cho')) {
-      e.classList.add('cho'); e.textContent = 'Bấm lần nữa để báo xong';
-      setTimeout(() => { if (e.isConnected) { e.classList.remove('cho'); e.textContent = 'Xong'; } }, 4000); return;
+      e.classList.add('cho'); e.textContent = 'Bấm lần nữa để báo hoàn thành';
+      setTimeout(() => { if (e.isConnected) { e.classList.remove('cho'); e.textContent = 'Hoàn thành'; } }, 4000); return;
     }
-    lam(() => goi('xong', { p_id: +e.dataset.id }), d => `Xong, cộng ${d} điểm`);
+    lam(() => goi('xong', { p_id: +e.dataset.id }), d => `Hoàn thành, cộng ${d} điểm`);
   },
   chon(e) { const i = +e.dataset.id; chon.has(i) ? chon.delete(i) : chon.add(i); e.setAttribute('aria-pressed', chon.has(i)); veThanh(); const c = document.querySelector('[data-l="chon-het"]'); if (c) c.textContent = chon.size === dl.mau.filter(m => m.trang_thai === 'moi').length ? 'Bỏ chọn hết' : 'Chọn hết'; },
   'chon-het'() { const ds = dl.mau.filter(m => m.trang_thai === 'moi'); if (chon.size === ds.length) chon.clear(); else ds.forEach(m => chon.add(m.id)); ve(); },
   gom() { lam(() => goi('gom_lo', { p_ids: [...chon] }), 'Đã gom thành một lô'); },
+  'chia-lo'(e) { moChia(+e.dataset.lo); },
+  'cl-k'(e) { chiaDeu(cl.so.length + +e.dataset.n); veChia(); },
+  'cl-doi'(e) { const id = +e.dataset.id, i = cl.o.get(id), sau = (i + 1) % cl.so.length; if (i >= 0) cl.so[i]--; cl.so[sau]++; cl.o.set(id, sau); veChia(); },
+  async 'cl-luu'() {
+    const p = cl.so.map((_, i) => cl.ds.filter(m => cl.o.get(m.id) === i).map(m => m.id));
+    if (await lam(() => goi('chia_lo', { p_lo: cl.l, p_phan: p }), k => k > 1 ? `Đã chia lô thành ${k} phần` : 'Đã gộp thành một phần')) $('#hop').close();
+  },
+  'xem-ban'(e) { // designer xem mẫu của người làm chung lô
+    const i = +e.dataset.id, ds = cungNhom(+e.dataset.nhom).filter(m => (m.designer_id || 0) === i); if (!ds.length) return;
+    moHop(`<div class="chi-tiet"><h2 style="font-stretch:100%;font-size:21px">${i ? `${esc(ds[0].designer)}, ${ds.length} mẫu` : `${ds.length} mẫu chưa ai nhận`}</h2>
+      <div class="cac-vuong">${ds.map(m => `<button type="button" class="vuong" data-l="xem" data-id="${m.id}"><span class="hinh">${hinh(m, 300)}</span><span class="ma">${tenMa(m)}</span><span class="nhan">${the_tt(m)}</span></button>`).join('')}</div>
+      <div class="day-nut"><button type="button" class="nut" data-l="dong" style="margin-left:auto">Đóng</button></div></div>`);
+  },
   tach(e) { lam(() => goi('tach_lo', { p_lo: +e.dataset.lo }), 'Đã tách lô'); },
   gap() { danhDau('gap'); }, kho() { danhDau('kho'); },
-  dua() { lam(() => goi('dua_vao_hang', { p_ids: [...chon] }), n => `Đã đưa ${n} mẫu vào hàng chờ`); },
+  dua() { lam(() => goi('dua_vao_hang', { p_ids: caNhom([...chon]) }), n => `Đã đưa ${n} mẫu vào hàng chờ`); },
   rut(e) { lam(() => goi('rut_ve', { p_lo: +e.dataset.lo }), 'Đã rút về phần chia mẫu'); },
   giao(e) { // chọn designer cho một lô trong hàng chờ, ai đang giữ ít mẫu đứng trước
     const l = +e.dataset.lo, ds = dl.mau.filter(m => m.lo_id === l && m.trang_thai === 'cho'); if (!ds.length) return;
     const ng = dl.nguoi.filter(x => x.vai_tro === 'thiet_ke' && x.hoat_dong).map(x => { const giu = dl.mau.filter(m => m.trang_thai === 'dang_lam' && m.designer_id === x.id); return { ...x, mau: giu.length, lo: new Set(giu.map(m => m.lo_id)).size }; })
       .sort((a, b) => a.mau - b.mau || a.ten.localeCompare(b.ten, 'vi'));
-    moHop(`<div class="chi-tiet"><h2 style="font-stretch:100%;font-size:21px">Giao ${ds.length > 1 ? `lô ${ds.length} mẫu` : `mẫu ${tenMa(ds[0])}`} cho ai?</h2>
+    moHop(`<div class="chi-tiet"><h2 style="font-stretch:100%;font-size:21px">Giao ${ds[0].nhom ? `${tenPhan(ds[0])}, ${ds.length} mẫu` : ds.length > 1 ? `lô ${ds.length} mẫu` : `mẫu ${tenMa(ds[0])}`} cho ai?</h2>
       ${ng.length ? `<div class="ds-giao">${ng.map(x => `<button type="button" class="nut" data-l="giao-cho" data-lo="${l}" data-id="${x.id}"><b>${esc(x.ten)}</b><span class="${x.lo >= dl.toi_da ? 'tre' : 'phu'}">${x.mau ? `Đang giữ ${x.mau} mẫu${x.lo >= dl.toi_da ? ', đã đủ số lô' : ''}` : 'Đang rảnh'}${dl.bot && !x.zalo ? '<br>Chưa nối Zalo' : ''}</span></button>`).join('')}</div>` : '<p>Chưa có designer nào. Thêm người ở thẻ "Nhóm".</p>'}
       <div class="day-nut"><button type="button" class="nut" data-l="dong" style="margin-left:auto">Thôi</button></div></div>`);
   },
@@ -754,7 +859,7 @@ async function baoGiao(l, ten) { // nhắn Zalo cho designer, có lỗi thì m�
     k.da_bao ? bao(`Đã nhắn Zalo cho ${ten}`) : bao(`Đã giao, nhưng ${ten} chưa nối Zalo nên chưa được báo`, true);
   } catch { if (toi) bao(`Đã giao, nhưng chưa nhắn Zalo được cho ${ten}`, true); }
 }
-function danhDau(k) { const ds = dl.mau.filter(m => chon.has(m.id)), bat = !ds.every(m => m[k]); lam(() => goi('danh_dau', { p_ids: [...chon], p_gap: k === 'gap' ? bat : null, p_kho: k === 'kho' ? bat : null })); }
+function danhDau(k) { const ds = dl.mau.filter(m => chon.has(m.id)), bat = !ds.every(m => m[k]); lam(() => goi('danh_dau', { p_ids: k === 'gap' ? caNhom([...chon]) : [...chon], p_gap: k === 'gap' ? bat : null, p_kho: k === 'kho' ? bat : null })); }
 document.addEventListener('click', e => { const n = e.target.closest('[data-l]'); if (n && !n.disabled && viec[n.dataset.l]) viec[n.dataset.l](n); });
 
 document.addEventListener('change', async e => {
