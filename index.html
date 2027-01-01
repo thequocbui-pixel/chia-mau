@@ -609,10 +609,7 @@ const cong = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.ge
 const ngay = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + (d.slice(0, 4) === homNay().slice(0, 4) || Math.abs(Date.parse(d) - Date.parse(homNay())) < 15e9 ? '' : '/' + d.slice(0, 4)) : '';
 const gio = t => { if (!t) return ''; const s = new Date(t).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }); return s.slice(11, 16) + ' ngày ' + ngay(s.slice(0, 10)); };
 const ngayVN = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
-function tenNgay(d) {
-  const h = homNay(), thu = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(d + 'T00:00:00Z').getUTCDay()];
-  return (d === h ? 'Hôm nay, ' + thu.toLowerCase() : thu) + ' ' + ngay(d);
-}
+const tenNgay = d => (d === homNay() ? 'Hôm nay ' : '') + ngay(d);
 /* Đợi khách duyệt: mẫu vẫn là "Đang làm" của người đó, doi_luc là lúc bắt đầu đợi (không đợi thì trống).
    Trong lúc đợi không tính vào số lô đang giữ và không tính trễ thêm. Máy chủ chưa có phần này thì app chạy như cũ. */
 const coDoi = () => !!dl && 'toi_da_doi' in dl;
