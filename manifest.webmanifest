@@ -1,0 +1,15 @@
+{
+  "name": "Chia mẫu Việt Thắng",
+  "short_name": "Chia mẫu",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e6ecef",
+  "theme_color": "#1b1a35",
+  "icons": [
+    { "src": "bieu-tuong-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "bieu-tuong-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "bieu-tuong-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
