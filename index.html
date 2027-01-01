@@ -611,7 +611,7 @@ const gio = t => { if (!t) return ''; const s = new Date(t).toLocaleString('sv-S
 const ngayVN = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 function tenNgay(d) {
   const h = homNay(), thu = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(d + 'T00:00:00Z').getUTCDay()];
-  return (d === h ? 'Hôm nay, ' + thu.toLowerCase() : d === cong(h, -1) ? 'Hôm qua, ' + thu.toLowerCase() : thu) + ' ' + ngay(d);
+  return (d === h ? 'Hôm nay, ' + thu.toLowerCase() : thu) + ' ' + ngay(d);
 }
 /* Đợi khách duyệt: mẫu vẫn là "Đang làm" của người đó, doi_luc là lúc bắt đầu đợi (không đợi thì trống).
    Trong lúc đợi không tính vào số lô đang giữ và không tính trễ thêm. Máy chủ chưa có phần này thì app chạy như cũ. */
@@ -1038,7 +1038,7 @@ function boLoc(ds, o) {
 
 /* --- Cây thư mục: đường dẫn là các khóa nối bằng ¦ --- */
 const MUC = {
-  ngay: m => { const d = ngayVN(m.tao_luc), h = homNay(); return [d, d === h ? 'Hôm nay ' + ngay(d) : d === cong(h, -1) ? 'Hôm qua ' + ngay(d) : ngay(d)]; },
+  ngay: m => { const d = ngayVN(m.tao_luc), h = homNay(); return [d, d === h ? 'Hôm nay ' + ngay(d) : ngay(d)]; },
   sale: m => [m.sale, m.sale], ma: m => { const k = maKhoa(m); return [k || '~', k || 'Chưa có mã']; }, lam: m => [m.designer || '~', m.designer || 'Chưa ai nhận']
 };
 const duongO = (t, cay) => cay.map(c => MUC[c](t.ca[0])[0]);
