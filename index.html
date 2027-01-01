@@ -601,7 +601,7 @@ async function tai(bat) {
       dl = d; ve(); if (tin || quanLy) baoTin(tin || quanLy); if (moiNoi) { $('#hop').close(); bao('Đã nối Zalo'); }
       if (moiGiao) baoTin(`Quản lý vừa giao cho bạn ${moiGiao} mẫu`);
       if (cu) {
-        const mat = cu.mau.filter(c => !vuaXong.has(c.id) && !d.mau.some(m => m.id === c.id)), sua = d.mau.filter(m => m.sua_luc && cu.mau.some(c => c.id === m.id && c.sua_luc !== m.sua_luc));
+        const mat = cu.mau.filter(c => !vuaXong.has(c.id) && !d.mau.some(m => m.id === c.id)), sua = d.mau.filter(m => lucSua(m) && cu.mau.some(c => c.id === m.id && lucSua(c) !== lucSua(m)));
         const khachTL = d.mau.filter(m => m.trang_thai === 'dang_lam' && !m.doi_luc && !vuaLam.has(m.id) && cu.mau.some(c => c.id === m.id && c.doi_luc));
         d.mau.forEach(m => m.doi_luc || vuaLam.delete(m.id));
         if (mat.length) baoTin(`${mat.length > 1 ? mat.length + ' mẫu' : `Mẫu ${mat[0].ma_khach || 'chưa có mã'}`} không còn trong việc của bạn`, true);
@@ -949,7 +949,7 @@ function veThietKe() {
   if (PC.matches && dl.mau.length) return veThietKePC(los, con);
   $('#than').innerHTML = `${oZaloTk()}<p class="diem"><span>Tuần này <b>${dl.diem_tuan}</b> điểm</span><span>Tháng này <b>${dl.diem_thang}</b> điểm</span></p>
     ${los.length ? `<section class="muc"><h2>Đang làm</h2><div class="ds">${los.map(l => { const ca = l[0].nhom && dl.cung ? cungNhom(l[0].nhom) : null;
-      return lo(l, { lop: 'lam', tt: true, xong: true, chan: nutXongLo, phuMau: m => `${esc(m.sale)} gửi ${ngay(ngayVN(m.tao_luc))}` + (m.giao ? '<br>Quản lý giao' : '') + (suaMoi(m) ? `<br><b class="tre">Sale sửa lúc ${gio(m.sua_luc)}, xem lại ghi chú</b>` : ''), ...(ca ? { tieuDe: `${tenLo(ca)}, ${ca.length} mẫu, chia ${l[0].so_phan} phần`, tren: aiLam(ca, true) } : {}) }); }).join('')}</div></section>` : ''}
+      return lo(l, { lop: 'lam', tt: true, xong: true, chan: nutXongLo, phuMau: m => `${esc(m.sale)} gửi ${ngay(ngayVN(m.tao_luc))}` + (m.giao ? '<br>Quản lý giao' : '') + (suaMoi(m) ? `<br><b class="tre">Sale sửa lúc ${gio(lucSua(m))}, xem lại ghi chú</b>` : ''), ...(ca ? { tieuDe: `${tenLo(ca)}, ${ca.length} mẫu, chia ${l[0].so_phan} phần`, tren: aiLam(ca, true) } : {}) }); }).join('')}</div></section>` : ''}
     ${con ? nutNhan()
       : `<p class="phu">${hetCho()}</p>`}<div style="height:22px"></div>${oChoKhach()}${oXongNay(dsXong())}`;
 }
@@ -1041,7 +1041,9 @@ const treHan = m => !!m.han_giao && m.trang_thai !== 'huy' && (m.trang_thai === 
 const coGap = m => m.gap && !['xong', 'huy'].includes(m.trang_thai);
 const thieuTin = m => ['moi', 'cho', 'dang_lam'].includes(m.trang_thai) && (!m.ma_khach || !m.han_giao || !m.loai_vai);
 const conThieu = m => [!m.ma_khach && 'mã khách', !m.han_giao && 'hạn giao', !m.loai_vai && 'loại vải'].filter(Boolean).join(', ');
-const suaMoi = m => m.trang_thai === 'dang_lam' && m.sua_luc && Date.parse(m.sua_luc) > Date.parse(m.nhan_luc);
+// Lúc gần nhất thông tin mẫu đổi sau khi designer nhận: sale sửa, hoặc khách trả lời cần sửa
+const lucSua = m => [m.sua_luc, m.khach_luc].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+const suaMoi = m => m.trang_thai === 'dang_lam' && lucSua(m) && Date.parse(lucSua(m)) > Date.parse(m.nhan_luc);
 const maKhoa = m => chuanMa(m.ma_khach).toUpperCase();
 function hanO(m) {
   if (!m.han_giao) return '<span class="phu">Không hạn</span>';
@@ -1289,7 +1291,7 @@ async function layDaXong(ds) {
 /* --- Sale: báo khi mẫu của mình vừa được nhận, đang đợi khách duyệt hoặc đã xong --- */
 const buoc = m => m.trang_thai === 'xong' ? 3 : m.doi_luc ? 2 : m.trang_thai === 'dang_lam' ? 1 : 0;
 function tinQuanLy(cu, moi) { // sale vừa gửi mẫu mới
-  const ds = moi.filter(m => m.trang_thai === 'moi' && m.sale_id !== toi.nguoi.id && !cu.some(c => c.id === m.id)); if (!ds.length) return '';
+  const ds = moi.filter(m => m.trang_thai === 'moi' && m.sale !== toi.nguoi.ten && !cu.some(c => c.id === m.id)); if (!ds.length) return '';
   const ai = [...new Set(ds.map(m => m.sale))], gap = ds.filter(m => m.gap).length;
   return `${ai.length > 2 ? ai.length + ' sale' : ai.join(' và ')} vừa gửi ${ds.length} mẫu mới${gap ? `, ${gap} mẫu gấp` : ''}`;
 }
@@ -1399,7 +1401,7 @@ function ganSoi(k) { // phóng quanh con trỏ hoặc giữa hai ngón tay, hìn
 
 /* --- Designer trên PC: danh sách, hình lớn, thông tin --- */
 const nutXongLo = l => l.length > 1 ? `<button type="button" class="nut nho" data-l="xong-lo" data-lo="${l[0].lo_id}" data-k="xl${l[0].lo_id}">Hoàn thành cả ${l.length} mẫu</button>` : '';
-const baoSua = m => suaMoi(m) ? `<p class="sua-bao">${esc(m.sale)} sửa thông tin lúc ${gio(m.sua_luc)}, xem lại ghi chú</p>` : '';
+const baoSua = m => suaMoi(m) ? `<p class="sua-bao">${esc(m.sale)} sửa thông tin lúc ${gio(lucSua(m))}, xem lại ghi chú</p>` : '';
 function veThietKePC(los, con) {
   if (!$('#tk')) $('#than').innerHTML = '<div id="tk-tren"></div><div id="tk" class="tk"><div id="tk-ds"></div><div id="tk-hinh"></div><div id="tk-tin"></div></div>';
   $('#than').classList.add('rong');
@@ -1585,7 +1587,14 @@ const viec = {
   han(e) { const h = $('#f-nhap').elements.han_giao, d = cong(homNay(), +e.dataset.n); h.value = h.value === d ? '' : d; chonHan(); },
   'bo-hinh'(e) { const [h] = nhap.hinh.splice(+e.dataset.i, 1); URL.revokeObjectURL(h.url); veDai(); },
   'bo-tim'() { tim = null; vePcMoi(); $('#tu').value = ''; ve(); },
-  nhan() { lam(() => goi('nhan_viec'), n => n > 1 ? `Bạn nhận ${n} mẫu chung lô` : 'Bạn nhận một mẫu').then(() => scrollTo(0, 0)); },
+  nhan() {
+    const cu = new Set(dl.mau.map(m => m.id));
+    lam(() => goi('nhan_viec'), n => n > 1 ? `Bạn nhận ${n} mẫu chung lô` : 'Bạn nhận một mẫu').then(() => {
+      const m = dl.mau.find(m => !cu.has(m.id)); // trên PC mở luôn mẫu vừa nhận
+      if (m && mo !== m.id) { mo = m.id; ve(); }
+      scrollTo(0, 0);
+    });
+  },
   xong(e) { // bấm hai lần mới tính, tránh lỡ tay
     if (!e.classList.contains('cho')) {
       e.classList.add('cho'); e.textContent = 'Bấm lần nữa để báo hoàn thành';
