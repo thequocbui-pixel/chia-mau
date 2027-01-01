@@ -843,7 +843,7 @@ async function guiMau(f) {
 // Bot Zalo: chỉ hiện khi quản lý đã cài bot
 const oZalo = () => !dl.bot ? '' : dl.zalo
   ? `<div class="zalo"><p>Gửi nhanh: trong Zalo, chuyển tiếp hình cho <b>${esc(dl.bot)}</b> là mẫu tự vào đây.</p></div>`
-  : `<div class="zalo"><p>Nối Zalo một lần, sau đó chỉ cần chuyển tiếp hình cho <b>${esc(dl.bot)}</b> là mẫu tự vào app.</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
+  : `<div class="zalo"><p>Nối Zalo một lần, sau đó chỉ cần chuyển tiếp hình cho <b>${esc(dl.bot)}</b> là mẫu tự vào app.${dl.bao_sale ? ' Bot cũng nhắn bạn khi mẫu đợi khách duyệt hoặc đã xong.' : ''}</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
 const oZaloTk = () => !dl.bot || dl.zalo ? '' : `<div class="zalo"><p>Nối Zalo một lần để <b>${esc(dl.bot)}</b> nhắn cho bạn mỗi khi quản lý giao mẫu.</p><button type="button" class="nut" data-l="noi-zalo" data-k="nz">Nối Zalo</button></div>`;
 const oTim = `<form id="f-tim" class="loc" style="background:none;border:0;padding:0;display:flex"><label style="max-width:420px;flex:1 1 200px"><input id="tu" type="search" aria-label="Tìm mẫu" placeholder="Tìm mã khách, loại vải, ghi chú"></label><button class="nut">Tìm</button></form>`;
 const dauTim = () => `<div class="hang-dau"><h2>${tim.ds.length ? `Tìm thấy ${tim.ds.length}${tim.ds.length === 60 ? '+' : ''} mẫu cho "${esc(tim.tu)}"` : `Không có mẫu nào khớp "${esc(tim.tu)}"`}</h2><button type="button" class="nut-chu" data-l="bo-tim">Xóa tìm</button></div>`;
@@ -1525,13 +1525,17 @@ const viec = {
   mo(e) { moDong(+e.dataset.id); },
   'xong-lo'(e) { // làm chung một lô thì báo xong một lượt, vẫn hỏi lại cho chắc
     const ds = dl.mau.filter(m => m.lo_id === +e.dataset.lo && m.trang_thai === 'dang_lam' && !m.doi_luc);
-    hoi(`Hoàn thành cả ${ds.length} mẫu?`, 'Báo xong rồi thì chỉ quản lý mới chuyển lại được.', `Hoàn thành ${ds.length} mẫu`, () => lam(async () => { let t = 0; for (const m of ds) { vuaXong.add(m.id); t += await goi('xong', { p_id: m.id }); } return t; }, t => `Hoàn thành, cộng ${t} điểm`), 'chinh');
+    hoi(`Hoàn thành cả ${ds.length} mẫu?`, 'Báo xong rồi thì chỉ quản lý mới chuyển lại được.', `Hoàn thành ${ds.length} mẫu`, async () => {
+      const roi = []; // rớt mạng giữa chừng thì vẫn báo sale các mẫu đã xong, gộp một tin
+      await lam(async () => { let t = 0; for (const m of ds) { vuaXong.add(m.id); t += await goi('xong', { p_id: m.id }); roi.push(m.id); } return t; }, t => `Hoàn thành, cộng ${t} điểm`);
+      baoSale(roi);
+    }, 'chinh');
   },
   xem(e) { const m = timId(+e.dataset.id); if (m) xem(m); },
   doi(e) {
     const m = timId(+e.dataset.id), n = choKhach().length;
     if (n >= dl.toi_da_doi) return bao(`Bạn đang có ${n} mẫu đợi khách, nhờ sale hỏi khách trả lời bớt đã`, true);
-    lam(() => goi('doi_khach', { p_id: m.id }), `Đã chuyển cho ${m.sale} hỏi khách. Bạn nhận mẫu khác được rồi`);
+    lam(() => goi('doi_khach', { p_id: m.id }), `Đã chuyển cho ${m.sale} hỏi khách. Bạn nhận mẫu khác được rồi`).then(k => k && baoSale([m.id], true));
   },
   'lam-tiep'(e) { const id = +e.dataset.id; vuaLam.add(id); if ($('#hop').open) $('#hop').close(); lam(() => goi('lam_tiep', { p_id: id, p_han: null, p_ghi: null }), 'Đã đưa về việc đang làm').then(k => k || vuaLam.delete(id)); },
   khach(e) { moKhach(+e.dataset.id); },
@@ -1557,7 +1561,7 @@ const viec = {
       e.classList.add('cho'); e.textContent = 'Bấm lần nữa để báo hoàn thành';
       setTimeout(() => { if (e.isConnected) { e.classList.remove('cho'); e.textContent = 'Hoàn thành'; } }, 4000); return;
     }
-    vuaXong.add(+e.dataset.id); lam(() => goi('xong', { p_id: +e.dataset.id }), d => `Hoàn thành, cộng ${d} điểm`);
+    const id = +e.dataset.id; vuaXong.add(id); lam(() => goi('xong', { p_id: id }), d => `Hoàn thành, cộng ${d} điểm`).then(k => k && baoSale([id]));
   },
   'chon-het'() { const ds = cacO.flatMap(t => t.l), du = ds.every(m => chon.has(m.id)); chon.clear(); if (!du) ds.forEach(m => chon.add(m.id)); oCua.thanh(); sang(); },
   gom() { const i = [...chon][0]; lam(() => goi('gom_lo', { p_ids: [...chon] }), 'Đã gom thành một lô').then(ok => { const t = ok && cacO.find(x => x.l.some(m => m.id === i)); if (t) denO(t.k); }); },
@@ -1614,6 +1618,14 @@ const viec = {
     x.hoat_dong ? hoi(`Cho ${x.ten} nghỉ?`, 'Người này không đăng nhập được nữa. Mẫu và điểm cũ vẫn giữ. Mẫu đang làm dở thì qua thẻ "Đang làm" trả về hàng chờ.', 'Cho nghỉ', chay) : chay();
   }
 };
+async function baoSale(ids, doi) { // bot nhắn sale khi mẫu đợi khách duyệt hoặc đã xong. Việc đã ghi xong rồi, nên chỉ lên tiếng khi sale đang cần biết mà bot không nhắn được
+  if (!ids.length || !toi || !dl || !dl.bot || !dl.bao_sale) return;
+  try {
+    const k = await goiDrive('bao_sale', { ids });
+    if (doi && toi && k.chua_noi.length) bao(`${k.chua_noi.join(', ')} chưa nối Zalo, bạn nhắn giúp để hỏi khách nhé`, true);
+    else if (doi && toi && k.loi_gui.length) bao(`Chưa nhắn Zalo được cho ${k.loi_gui.join(', ')}, bạn nhắn giúp nhé`, true);
+  } catch (e) { if (doi && toi && e instanceof LoiMang) bao('Đã ghi đợi khách duyệt, nhưng chưa nhắn Zalo được cho sale, bạn nhắn giúp nhé', true); }
+}
 async function baoGiao(l, ten) { // nhắn Zalo cho designer, có lỗi thì mẫu vẫn đã giao xong
   try {
     const k = await goiDrive('bao_giao', { lo: l });
