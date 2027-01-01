@@ -305,6 +305,7 @@ main.rong,.pc #nhap main{max-width:none}
 .dau-nho{display:inline-flex;gap:4px;margin-left:8px;vertical-align:2px}
 .i-sua{background:var(--xanh);color:#fff}
 .i-doi{background:var(--to);color:var(--muc);box-shadow:inset 0 0 0 2px var(--muc)}
+.i-doi.qua{color:var(--hong);box-shadow:inset 0 0 0 2px var(--hong)}
 /* Lưới chia theo ngày, trong ngày chia theo sale. Ngày cũ đã xong thu thành một dòng */
 #cs-luoi.theo-nhom{display:block}
 .pc #cs-luoi.theo-nhom{overflow-y:auto;scrollbar-gutter:stable;padding-top:0;margin-top:0}
@@ -594,6 +595,8 @@ async function tai(bat) {
   }
 }
 setInterval(() => { if (!document.hidden && !dangBan) tai(); }, 15000);
+// Không ai đổi gì thì vẫn vẽ lại 5 phút một lần khi có mẫu đợi khách, để hạn duyệt chuyển màu đúng giờ
+setInterval(() => { if (dl && $('#cs') && !document.hidden && !dangBan && !$('#hop').open && dl.mau.some(m => m.doi_luc)) ve(); }, 3e5);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tai(); });
 addEventListener('online', () => tai());
 
@@ -615,6 +618,11 @@ function tenNgay(d) {
 const coDoi = () => !!dl && 'toi_da_doi' in dl;
 const mocHan = m => m.doi_luc ? ngayVN(m.doi_luc) : homNay();
 const ngayCho = m => Math.max(0, Math.round((Date.parse(homNay()) - Date.parse(ngayVN(m.doi_luc))) / 864e5));
+// Hạn khách duyệt, tính bằng giờ từ lúc bắt đầu đợi. Muốn đổi thì sửa hai số này
+const GIO_DUYET = { thuong: 24, gap: 4 };
+const hanDuyet = m => new Date(Date.parse(m.doi_luc) + (m.gap ? GIO_DUYET.gap : GIO_DUYET.thuong) * 36e5).toISOString();
+const quaDuyet = m => !!m.doi_luc && Date.now() > Date.parse(hanDuyet(m));
+const chuDuyet = m => quaDuyet(m) ? `<span class="tre">Quá hạn duyệt từ ${gioNgan(hanDuyet(m))}</span>` : `Khách duyệt trước ${gioNgan(hanDuyet(m))}`;
 const chuCho = m => ngayCho(m) ? `đợi khách ${ngayCho(m)} ngày` : 'đợi khách từ hôm nay';
 function han(m) {
   if (!m.han_giao) return '<span class="phu">Không có hạn</span>';
@@ -871,8 +879,8 @@ function veSu() {
 const nutDoi = m => coDoi() ? `<button type="button" class="nut doi" data-l="doi" data-id="${m.id}" data-k="tr${m.id}">Đợi khách duyệt</button>` : '';
 const nutTiep = m => `<button type="button" class="nut" data-l="lam-tiep" data-id="${m.id}" data-k="lt${m.id}">Làm tiếp</button>`;
 const hangKhach = (m, chu, nut) => `<div class="khach-hang"><button type="button" class="khach-mau" data-l="xem" data-id="${m.id}" data-k="km${m.id}"><span class="hinh">${hinh(m, 200)}</span><span class="tin"><span class="ma">${tenMa(m)}</span><span class="phu">${chu}</span></span></button><div class="day-nut">${nut}</div></div>`;
-const choKhach = () => dl.mau.filter(m => m.doi_luc).sort((a, b) => Date.parse(a.doi_luc) - Date.parse(b.doi_luc));
-const oChoKhach = () => { const ds = choKhach(); return ds.length ? `<section class="viec-khach"><h2>Đợi khách duyệt (${ds.length}/${dl.toi_da_doi})</h2>${ds.map(m => hangKhach(m, `${chuCho(m).replace('đợi', 'Đợi')}<br>Sale: ${esc(m.sale)}`, nutTiep(m))).join('')}</section>` : ''; };
+const choKhach = () => dl.mau.filter(m => m.doi_luc).sort((a, b) => Date.parse(hanDuyet(a)) - Date.parse(hanDuyet(b))); // sắp tới hạn nằm trên
+const oChoKhach = () => { const ds = choKhach(); return ds.length ? `<section class="viec-khach"><h2>Đợi khách duyệt (${ds.length}/${dl.toi_da_doi})</h2>${ds.map(m => hangKhach(m, `${chuDuyet(m)}<br>Sale: ${esc(m.sale)}`, nutTiep(m))).join('')}</section>` : ''; };
 const hetCho = () => `Làm xong mẫu đang giữ${coDoi() ? ', hoặc bấm Đợi khách duyệt,' : ''} rồi nhận tiếp. Hàng chờ còn ${dl.cho} mẫu.`;
 const nutNhan = () => `<button type="button" class="nhan-viec" data-l="nhan" data-k="nhan" ${dl.cho ? '' : 'disabled'}><b>Nhận việc</b><span>${dl.cho ? `${dl.cho} mẫu đang chờ${dl.cho_gap ? `, ${dl.cho_gap} mẫu gấp` : ''}` : 'Hàng chờ đang trống, có mẫu mới nút này sẽ sáng lên'}</span></button>`;
 function veThietKe() {
@@ -994,7 +1002,7 @@ const maO = t => { const ma = rieng(t.l.map(maKhoa)); return !ma.length ? '<span
 const hanNhat = t => [...t.l].sort((a, b) => (a.trang_thai === 'xong') - (b.trang_thai === 'xong') || (a.han_giao || '9').localeCompare(b.han_giao || '9'))[0]; // mẫu cần giao sớm nhất
 const nguoiO = t => rieng(t.l.map(m => m.designer)).map(esc).join(', ');
 const ttO = t => { const n = tongO(t), x = soXong(t); return x && x < n ? `<i class="i-lam">Xong ${x}/${n}</i>` : the_tt(t.l.find(m => m.trang_thai === 'dang_lam') || t.l[0]); };
-const dauKhach = ds => `${ds.some(m => m.doi_luc) ? `<i class="i-doi">Đợi khách duyệt${ds.length > 1 ? ` ${ds.filter(m => m.doi_luc).length} mẫu` : ''}</i>` : ''}`;
+const dauKhach = ds => `${ds.some(m => m.doi_luc) ? `<i class="i-doi ${ds.some(quaDuyet) ? 'qua' : ''}">Đợi khách duyệt${ds.length > 1 ? ` ${ds.filter(m => m.doi_luc).length} mẫu` : ''}</i>` : ''}`;
 const dauO = t => `${dauKhach(t.l)}${t.l.some(coGap) ? '<i class="i-gap">Gấp</i>' : ''}${t.l.some(m => m.kho) ? '<i class="i-kho">Khó</i>' : ''}${t.l.some(suaMoi) ? '<i class="i-sua">Vừa sửa</i>' : ''}`;
 const hinhO = (t, w) => t.l.length > 1 ? `<span class="bon">${t.l.slice(0, 4).map(m => `<span>${hinh(m, 200)}</span>`).join('')}</span>` : hinh(t.l[0], w);
 const soLo = t => t.ca[0].nhom && !t.gop ? `Phần ${t.ca[0].phan}/${t.ca[0].so_phan}, ${t.l.length} mẫu` : `${t.l.length === t.ca.length ? '' : t.l.length + '/'}${t.ca.length} mẫu`;
@@ -1179,7 +1187,7 @@ function khungMau(m, nut) {
   return `${m.hinh_id ? `<button type="button" class="hinh-mo" data-l="phong" data-id="${m.id}" aria-label="Phóng to hình"><img class="xem-hinh" referrerpolicy="no-referrer" alt="Mẫu ${esc(m.ma_khach)}" data-id="${esc(m.hinh_id)}" data-w="1600" src="${esc(linkHinh(m.hinh_id, 1600))}"></button>` : `<div class="khong-hinh">${m.hinh_da_xoa ? 'Hình đã xóa' : 'Không có hình'}</div>`}
     <div class="chi-tiet"><h2>${tenMa(m)}</h2><span class="nhan">${the_tt(m)}${dauO({ l: [m] })}</span><div class="day-nut">${nut}${nutMau(m)}</div>${ttMau(m, d)}</div>`;
 }
-const ttMau = (m, d) => `${thieuTin(m) ? `<p class="loi">Còn thiếu ${conThieu(m)}</p>` : ''}<dl>${d('Hạn giao', hanO(m))}${d('Loại vải', esc(m.loai_vai))}${d('Ghi chú', esc(m.ghi_chu))}${d('Sale', esc(m.sale))}${d('Người làm', esc(m.designer || ''))}${d('Gửi lúc', gio(m.tao_luc))}${d(m.giao ? 'Quản lý giao' : 'Nhận lúc', gio(m.nhan_luc))}${m.doi_luc ? d('Đợi khách từ', `${gio(m.doi_luc)}, ${chuCho(m)}`) : ''}${suaMoi(m) ? d('Sửa lúc', gio(m.sua_luc)) : ''}${d('Xong lúc', gio(m.xong_luc))}${m.diem ? d('Điểm', m.diem) : ''}</dl>`;
+const ttMau = (m, d) => `${thieuTin(m) ? `<p class="loi">Còn thiếu ${conThieu(m)}</p>` : ''}<dl>${d('Hạn giao', hanO(m))}${d('Loại vải', esc(m.loai_vai))}${d('Ghi chú', esc(m.ghi_chu))}${d('Sale', esc(m.sale))}${d('Người làm', esc(m.designer || ''))}${d('Gửi lúc', gio(m.tao_luc))}${d(m.giao ? 'Quản lý giao' : 'Nhận lúc', gio(m.nhan_luc))}${m.doi_luc ? d('Đợi khách từ', gio(m.doi_luc)) + d('Hạn duyệt', quaDuyet(m) ? `<span class="tre">${gio(hanDuyet(m))}, đã quá</span>` : gio(hanDuyet(m))) : ''}${suaMoi(m) ? d('Sửa lúc', gio(m.sua_luc)) : ''}${d('Xong lúc', gio(m.xong_luc))}${m.diem ? d('Điểm', m.diem) : ''}</dl>`;
 
 /* --- Quản lý --- */
 const laQL = () => toi.nguoi.vai_tro === 'quan_ly';
@@ -1228,7 +1236,7 @@ function tinSale(cu, moi) {
 const nutKhach = m => `<button type="button" class="nut chinh" data-l="khach" data-id="${m.id}" data-k="kc${m.id}">Khách trả lời</button>`;
 function oHoiKhach() {
   const ds = choKhach(); if (!ds.length) return '';
-  return `<section class="viec-khach"><h2>Đợi khách duyệt (${ds.length})</h2><div class="ds-khach">${ds.map(m => hangKhach(m, `${esc(m.designer)} làm, đợi từ ${gioNgan(m.doi_luc)}${ngayCho(m) ? `<br><span class="${ngayCho(m) >= 3 ? 'tre' : ''}">Đã đợi ${ngayCho(m)} ngày${ngayCho(m) >= 3 ? ', hỏi lại khách' : ''}</span>` : ''}`, nutKhach(m))).join('')}</div></section>`;
+  return `<section class="viec-khach"><h2>Đợi khách duyệt (${ds.length})</h2><div class="ds-khach">${ds.map(m => hangKhach(m, `${esc(m.designer)} làm, đợi từ ${gioNgan(m.doi_luc)}<br>${chuDuyet(m)}${quaDuyet(m) ? '<span class="tre">, nhắc khách</span>' : ''}`, nutKhach(m))).join('')}</div></section>`;
 }
 /* --- Sale: thư mục theo khách, lô nhiều người làm gộp một ô --- */
 function veSaleCua() {
@@ -1332,11 +1340,11 @@ function veThietKePC(los, con) {
   dat($('#tk-tren'), oZaloTk());
   dat($('#tk-ds'), `<p class="diem"><span>Tuần <b>${dl.diem_tuan}</b> điểm</span><span>Tháng <b>${dl.diem_thang}</b> điểm</span></p>${los.map(l => { const c = ca(l), g = l.some(x => x.gap);
     return `<section class="lo ${g ? 'gap' : ''} ${l[0].nhom ? 'chung' : ''}" ${l[0].nhom ? `style="--nhom:${mauNhom(l[0].nhom)}"` : ''}>${l.length > 1 || g || c ? `<div class="lo-dau"><b>${c ? `${tenLo(c)}, bạn giữ ${l.length}/${c.length} mẫu` : l.length > 1 ? `Chung lô, ${l.length} mẫu` : 'Một mẫu'}</b>${g ? '<span class="nhan" style="margin:0"><i class="i-gap">Gấp</i></span>' : ''}${nutXongLo(l)}</div>` : ''}${l.map(x =>
-      `<button type="button" class="viec-dong" data-l="mo" data-id="${x.id}" data-k="r${x.id}"><span class="hinh">${hinh(x, 200)}</span><span class="tin"><span class="ma">${tenMa(x)}</span><span>${hanT(x)}</span><span class="phu">${esc(x.sale)} gửi ${ngay(ngayVN(x.tao_luc))}</span>${x.kho || suaMoi(x) ? `<span class="nhan">${x.kho ? '<i class="i-kho">Khó, 2 điểm</i>' : ''}${suaMoi(x) ? '<i class="i-sua">Vừa sửa</i>' : ''}</span>` : ''}</span></button>`).join('')}</section>`; }).join('')}${con ? nutNhan() : `<p class="phu het">${hetCho()}</p>`}${tra.length ? `<section class="lo" style="margin-top:12px"><div class="lo-dau"><b>Đợi khách duyệt (${tra.length}/${dl.toi_da_doi})</b></div>${tra.map(x => `<button type="button" class="viec-dong" data-l="mo" data-id="${x.id}" data-k="r${x.id}"><span class="hinh">${hinh(x, 200)}</span><span class="tin"><span class="ma">${tenMa(x)}</span><span>${chuCho(x).replace('đợi', 'Đợi')}</span><span class="phu">${esc(x.sale)} gửi ${ngay(ngayVN(x.tao_luc))}</span></span></button>`).join('')}</section>` : ''}`);
+      `<button type="button" class="viec-dong" data-l="mo" data-id="${x.id}" data-k="r${x.id}"><span class="hinh">${hinh(x, 200)}</span><span class="tin"><span class="ma">${tenMa(x)}</span><span>${hanT(x)}</span><span class="phu">${esc(x.sale)} gửi ${ngay(ngayVN(x.tao_luc))}</span>${x.kho || suaMoi(x) ? `<span class="nhan">${x.kho ? '<i class="i-kho">Khó, 2 điểm</i>' : ''}${suaMoi(x) ? '<i class="i-sua">Vừa sửa</i>' : ''}</span>` : ''}</span></button>`).join('')}</section>`; }).join('')}${con ? nutNhan() : `<p class="phu het">${hetCho()}</p>`}${tra.length ? `<section class="lo" style="margin-top:12px"><div class="lo-dau"><b>Đợi khách duyệt (${tra.length}/${dl.toi_da_doi})</b></div>${tra.map(x => `<button type="button" class="viec-dong" data-l="mo" data-id="${x.id}" data-k="r${x.id}"><span class="hinh">${hinh(x, 200)}</span><span class="tin"><span class="ma">${tenMa(x)}</span><span>${chuDuyet(x)}</span><span class="phu">${esc(x.sale)} gửi ${ngay(ngayVN(x.tao_luc))}</span></span></button>`).join('')}</section>` : ''}`);
   if (dat($('#tk-hinh'), khungSoi(m))) ganSoi($('#tk-hinh .soi'));
   const c = ca(los.find(l => l.includes(m)) || [m]);
   if (dat($('#tk-tin'), `<div class="chi-tiet"><h2>${tenMa(m)}</h2>${m.gap || m.kho || m.doi_luc ? `<span class="nhan">${dauKhach([m])}${m.gap ? '<i class="i-gap">Gấp</i>' : ''}${m.kho ? '<i class="i-kho">Khó, 2 điểm</i>' : ''}</span>` : ''}${baoSua(m)}
-    <dl>${d('Hạn giao', hanO(m))}${d('Loại vải', esc(m.loai_vai))}${d('Ghi chú', esc(m.ghi_chu), 'dai-dong')}${d('Sale', esc(m.sale))}${d(m.giao ? 'Quản lý giao' : 'Nhận lúc', gio(m.nhan_luc))}${m.doi_luc ? d('Đợi khách từ', `${gio(m.doi_luc)}, ${chuCho(m)}`) : ''}</dl>
+    <dl>${d('Hạn giao', hanO(m))}${d('Loại vải', esc(m.loai_vai))}${d('Ghi chú', esc(m.ghi_chu), 'dai-dong')}${d('Sale', esc(m.sale))}${d(m.giao ? 'Quản lý giao' : 'Nhận lúc', gio(m.nhan_luc))}${m.doi_luc ? d('Đợi khách từ', gio(m.doi_luc)) + d('Hạn duyệt', quaDuyet(m) ? `<span class="tre">${gio(hanDuyet(m))}, đã quá</span>` : gio(hanDuyet(m))) : ''}</dl>
     ${m.doi_luc ? `<p class="phu">Sale đang hỏi khách. Khách trả lời là mẫu tự về lại việc đang làm.</p>${nutTiep(m)}` : `<button type="button" class="nut chinh xong" data-l="xong" data-id="${m.id}" data-k="g${m.id}">Hoàn thành</button>${nutDoi(m)}`}<div class="day-nut">${nutTai(m)}</div></div>${c ? `<div class="lo-dau"><b>${tenLo(c)}, ${c.length} mẫu, chia ${m.so_phan} phần</b></div>${aiLam(c, true)}` : ''}`)) $('#tk-tin').scrollTop = 0;
   document.querySelectorAll('.viec-dong').forEach(e => e.classList.toggle('dang', +e.dataset.id === mo));
   document.body.style.setProperty('--tren', Math.round($('#tk').getBoundingClientRect().top + scrollY) + 'px');
